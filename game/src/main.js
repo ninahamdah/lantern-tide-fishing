@@ -83,9 +83,11 @@ function hookFish() {
   banner(f.boss ? `⚠ LEVIATHAN — ${f.name} · ${S.fishKg} kg ⚠` : `${f.name} on the line · ${S.fishKg} kg`);
   splashAt(S.bobber.x, S.bobber.y, f.boss ? 46 : 22);
 }
+const bucketCap = () => 10 + (S.owned.has("boat") ? 20 : 0); // Market Boat Deck: hold +20 fish
 function landFish() {
   const f = S.fish;
   const entry = { id: f.id, name: f.name, kg: S.fishKg, coins: S.fishCoins, pool: S.pool, rarity: f.rarity };
+  if (S.caught.length >= bucketCap()) { banner(`Bucket full (${bucketCap()}) — sell at the market (B) or buy the Market Boat Deck (+20 hold)`); S.mode = "idle"; S.fish = null; S.lit = 0; return; }
   S.caught.push(entry); S.totalCaught++;
   const isNew = !S.collection.has(f.id);
   S.collection.add(f.id);
@@ -97,7 +99,7 @@ function landFish() {
 }
 function loseFish(why) {
   banner(why === "snap" ? "💥 LINE SNAPPED — it took the lantern bait!" : "It shook the hook and vanished into the tide…");
-  S.mode = "idle"; S.fish = null; S.shake = 0.5;
+  S.mode = "idle"; S.fish = null; S.shake = 0.5; S.lit = 0; S.dive = 0; // snap/escape: all lanterns dark
 }
 function sellAll() {
   if (!S.caught.length) { say("Ledger is empty — catch something first!"); return; }
@@ -381,11 +383,12 @@ function drawMarketPier() {
     ctx.fillStyle = "#4a2e1b"; ctx.fillRect(x + 6, WATER_Y - 62, 8, 70); ctx.fillRect(x + 88, WATER_Y - 62, 8, 70);
     ctx.fillStyle = "#6b4226"; ctx.fillRect(x, WATER_Y - 26, 102, 34);
     for (let i = 0; i < 6; i++) { ctx.fillStyle = i % 2 ? "#fdf6e3" : color; ctx.beginPath(); ctx.moveTo(x - 4 + i * 18, WATER_Y - 62); ctx.lineTo(x + 14 + i * 18, WATER_Y - 62); ctx.lineTo(x + 8 + i * 18, WATER_Y - 88); ctx.lineTo(x + 2 + i * 18, WATER_Y - 88); ctx.fill(); }
-    text(label, x + 51, WATER_Y - 40, 13, "#ffd166", "center", true);
+    
     for (let i = 0; i < 4; i++) drawFishShape(x + 20 + i * 22, WATER_Y - 14, 26, ["#e8873a", "#4f86c6", "#e76f51", "#8ecae6"][i], "#ffd166", 1);
     lantern(x + 14, WATER_Y - 104, 10, "#ffb703", 0.6);
     lantern(x + 88, WATER_Y - 104, 10, "#ff8fa3", 0.6);
   }
+  for (const [x, , label] of stalls) { panel(x + 18, WATER_Y - 52, 66, 20, "rgba(8,26,40,0.95)", "#ffd166"); text(label, x + 51, WATER_Y - 37, 13, "#ffd166", "center", true); }
   // lantern strings across the sky
   for (const [y0, sag] of [[120, 54], [176, 66]]) {
     ctx.strokeStyle = "rgba(20,16,40,0.75)"; ctx.lineWidth = 2;
@@ -456,7 +459,7 @@ function drawBoatAndAngler() {
   // bucket of caught fish on deck
   ctx.fillStyle = "#38618c"; rrPath(bx + 96, by - 58, 36, 26, 4); ctx.fill();
   if (S.caught.length) drawFishShape(bx + 114, by - 62, 40, S.caught[S.caught.length - 1].rarity >= 3 ? "#d18cff" : "#e8873a", "#ffd166", 1);
-  text(`${S.caught.length} in bucket`, bx + 114, by - 70, 12, "#fdf6e3", "center", true);
+  panel(bx + 62, by - 96, 104, 20, "rgba(8,26,40,0.92)", "#ffd166"); text(`${S.caught.length}/${bucketCap()} in bucket`, bx + 114, by - 82, 12, "#fdf6e3", "center", true);
 }
 
 // Unique lane rule, topmost in every frame. It is the real priceMul mechanic:
@@ -476,7 +479,7 @@ function drawFooter() {
 }
 // Counted PLAN for the fish on the line. The equation uses the exact factors
 // that produced fishCoins: base coins x size multiplier x lantern priceMul.
-// Cover check: 2,400 x 1.17 x 1.15 = 3,229.2 -> 3,229 coins.
+// Cover check: 2,400 x (44.6/38) x 1.15 x 1.10^2 = 3,920 coins.
 function drawPlanStrip() {
   const f = S.fish;
   panel(18, 144, PANEL_X - 36, 58, "rgba(8,26,40,0.94)", "#ffd166");
@@ -497,10 +500,10 @@ function drawFightOverlay() {
     631, 616, 17.5, "#8ee6a0", "center", true);
 }
 // Chain strip for map/shop frames, numbers synced to the cover/boss shots:
-// cover boss 44.6 kg lit x2, next boss 74.9 kg (64 x 1.17) lit x3.
+// cover boss 44.6 kg lit x2, next boss 74.9 kg lit x3; exact planMul = kg/base kg.
 function drawChainStrip() {
-  const cover = Math.round(BOSSES[0].coins * 1.17 * 1.15 * Math.pow(1.10, 2));
-  const next = Math.round(BOSSES[1].coins * 1.17 * 1.15 * Math.pow(1.10, 3));
+  const cover = Math.round(BOSSES[0].coins * (44.6 / BOSSES[0].kg) * 1.15 * Math.pow(1.10, 2));
+  const next = Math.round(BOSSES[1].coins * (74.9 / BOSSES[1].kg) * 1.15 * Math.pow(1.10, 3));
   panel(90, 660, 800, 42, "rgba(8,26,40,0.94)", "#ffd166");
   text(`CHAIN: CATCH 44.6 KG \u2192 BANK +${fmt(cover)}c \u2192 UPGRADE ROD/BAIT \u2192 BOSS 74.9 KG +${fmt(next)}c`,
     490, 687, 18.5, "#fdf6e3", "center", true);
@@ -581,13 +584,13 @@ function drawFightBar() {
 }
 function drawPoolChips() {
   for (let i = 0; i < 9; i++) {
-    const x = 18 + i * 104, y = 718;
+    const x = 14 + i * 105, y = 718;
     const unlocked = S.coins >= POOLS[i].unlock || i <= S.pool;
-    panel(x, y, 98, 34, i === S.pool ? "rgba(122,46,29,0.95)" : "rgba(8,30,44,0.88)",
+    panel(x, y, 100, 34, i === S.pool ? "rgba(122,46,29,0.95)" : "rgba(8,30,44,0.88)",
       i === S.pool ? "#ffd166" : "#3d6b7a");
     text(`${i + 1} ${POOLS[i].name.split(" ")[0]}${FISH.some((f) => f.pool === i && f.boss) ? " 👹" : ""}`,
-      x + 49, y + 16, 12.5, unlocked ? "#fdf6e3" : "#7d99a8", "center", true);
-    text(unlocked ? POOLS[i].depth : `🔒 ${POOLS[i].unlock}🪙`, x + 49, y + 31, 11.5, "#ffd166", "center");
+      x + 50, y + 16, 12.5, unlocked ? "#fdf6e3" : "#7d99a8", "center", true);
+    text(unlocked ? POOLS[i].depth : `🔒 ${POOLS[i].unlock}🪙`, x + 50, y + 31, 11.5, "#ffd166", "center");
   }
 }
 
@@ -735,7 +738,7 @@ if (SHOT === "cover" || SHOT === "boss") {
   S.lit = SHOT === "boss" ? 3 : 2;
   S.coins = 1640;
   S.fishCoins = catchCoins();
-  S.dist = 21; S.tension = 71; S.stamina = 0.58; S.surge = 1; S.mode = "fight";
+  S.dist = SHOT === "boss" ? 34.5 : 21; S.tension = SHOT === "boss" ? 83 : 71; S.stamina = 0.58; S.surge = 1; S.mode = "fight";
   S.banner = `⚠ LEVIATHAN — ${boss.name} · ${S.fishKg} kg · worth ${S.fishCoins} coins ⚠`;
   S.bannerT = 99; S.msg = "It rings the bell buoy as it runs — release on the surge or the line snaps!";
   S.msgT = 99; S.t = 2.4;
