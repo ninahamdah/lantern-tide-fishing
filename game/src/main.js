@@ -31,14 +31,15 @@ const S = {
   t: 0, day: 1, clock: 17 * 60 + 42, coins: 486, pool: 2,
   caught: [], collection: new Set(), soldToday: 0, totalCaught: 0,
   power: 0, powerDir: 1, bobber: null, biteIn: 0, biteWindow: 0,
-  fish: null, fishKg: 0, fishCoins: 0, planMul: 1, dist: 0, tension: 0, stamina: 1,
-  surge: 0, surgeIn: 2, reeling: false, msg: "", msgT: 0, splash: [],
+  fish: null, fishKg: 0, fishCoins: 0, planMul: 1, lit: 0, dist: 0, tension: 0, stamina: 1,
+  surge: 0, surgeIn: 2, dive: 0, reeledSurge: false, reeling: false, msg: "", msgT: 0, splash: [],
   owned: new Set(["lantern"]), bait: 7, paused: false, shake: 0,
   banner: "", bannerT: 0,
 };
 const rodPower = () => S.owned.has("rod3") ? 1.55 : S.owned.has("rod2") ? 1.25 : 1;
 const tensionLimit = () => S.owned.has("line") ? 130 : 100;
-const priceMul = () => S.owned.has("lantern") ? 1.15 : 1;
+const priceMul = () => (S.owned.has("lantern") ? 1.15 : 1) * Math.pow(1.10, S.lit); // storm lantern x lit lanterns
+const catchCoins = () => Math.round(S.fish.coins * S.planMul * priceMul());
 
 function say(text, secs = 3.2) { S.msg = text; S.msgT = secs; }
 function banner(text) { S.banner = text; S.bannerT = 3.4; }
@@ -74,7 +75,8 @@ function hookFish() {
   S.fish = f;
   S.fishKg = +(f.kg * rr(0.78, 1.42)).toFixed(1);
   S.planMul = S.fishKg / f.kg;
-  S.fishCoins = Math.round(f.coins * S.planMul * priceMul());
+  S.lit = 0; S.dive = 0;
+  S.fishCoins = catchCoins();
   S.dist = rr(16, 26) + f.fight * 9;
   S.tension = 34; S.stamina = 1; S.surge = 0; S.surgeIn = rr(1.4, 2.6);
   S.mode = "fight";
@@ -126,7 +128,7 @@ function update(dt) {
   for (const p of S.splash) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 520 * dt; }
   if (!SHOT) {
     S.clock += dt * 1.6; // a festival evening, ~25 min of play per day
-    if (S.clock >= 23 * 60) { S.mode = "dayend"; }
+    if (S.clock >= (S.owned.has("boat") ? 24 : 23) * 60) { S.mode = "dayend"; } // boat deck: day +60 min
   }
   if (S.mode === "cast") {
     S.power += S.powerDir * dt * 1.15;
@@ -141,11 +143,22 @@ function update(dt) {
   } else if (S.mode === "fight" && S.fish) {
     const f = S.fish;
     S.surgeIn -= dt;
-    if (S.surgeIn <= 0) { S.surge = rr(0.9, 1.7); S.surgeIn = rr(1.8, 3.4) / f.fight; }
-    if (S.surge > 0) S.surge -= dt;
+    if (S.surgeIn <= 0 && S.dive <= 0) { S.surge = rr(0.9, 1.7); S.reeledSurge = false; S.surgeIn = rr(1.8, 3.4) / f.fight; }
+    if (S.surge > 0) {
+      if (S.reeling) S.reeledSurge = true;
+      S.surge -= dt;
+      if (S.surge <= 0) { // THEN dive; clean release lights a lantern (+10% price)
+        S.dive = 1.2;
+        if (!S.reeledSurge && S.lit < 5) {
+          S.lit++; S.fishCoins = catchCoins();
+          say(`Lantern ${S.lit}/5 lit — price x1.10, now ${S.fishCoins} coins. Reel the dive x1.8!`, 2.6);
+        }
+      }
+    }
+    if (S.dive > 0) S.dive -= dt;
     const surging = S.surge > 0;
     if (S.reeling) {
-      S.dist -= dt * 3.4 * rodPower() * (surging ? 0.25 : 1);
+      S.dist -= dt * 3.4 * rodPower() * (surging ? 0.25 : S.dive > 0 ? 1.8 : 1); // dive: x1.8 pull
       S.tension += dt * (surging ? 46 : 17) * f.fight;
       S.stamina -= dt * 0.045 * rodPower();
     } else {
@@ -449,7 +462,7 @@ function drawBoatAndAngler() {
 // Unique lane rule, topmost in every frame. It is the real priceMul mechanic:
 // owning the Storm Lantern multiplies every fish price by 1.15 (see priceMul),
 // and a snapped line loses the fish, so the payout is 0.
-const RULE_BANNER = "STORM LANTERN ADDS +15% TO EVERY FISH PRICE \u2014 BUT A SNAPPED LINE PAYS 0";
+const RULE_BANNER = "RELEASE THROUGH EVERY SURGE TO LIGHT A LANTERN: +10% PRICE EACH \u2014 SNAP = ALL DARK, PAYS 0";
 function drawRuleBanner() {
   panel(0, 0, W, 38, "rgba(58,16,32,0.97)", "#ffd166");
   text(RULE_BANNER, W / 2, 26, 19.5, "#ffe8b3", "center", true);
@@ -467,7 +480,7 @@ function drawFooter() {
 function drawPlanStrip() {
   const f = S.fish;
   panel(18, 144, PANEL_X - 36, 58, "rgba(8,26,40,0.94)", "#ffd166");
-  text(`PLAN: ${S.fishKg} KG \u00b7 ${fmt(f.coins)}c \u00d7 ${S.planMul.toFixed(2)} SIZE \u00d7 ${priceMul().toFixed(2)} LANTERN = ${fmt(S.fishCoins)}c`,
+  text(`PLAN: ${S.fishKg} KG \u00b7 ${fmt(f.coins)}c \u00d7 ${S.planMul.toFixed(3)} SIZE \u00d7 1.15 STORM \u00d7 ${Math.pow(1.10, S.lit).toFixed(2)} LIT\u00d7${S.lit} = ${fmt(S.fishCoins)}c`,
     PANEL_X / 2, 170, 24, "#fdf6e3", "center", true);
   text(`TENSION ${Math.round(S.tension)}% \u2192 BANK +${fmt(S.fishCoins)}c IF LANDED \u00b7 LINE SNAPS = LOSE 0c`,
     PANEL_X / 2, 194, 18.5, "#8ee6a0", "center", true);
@@ -480,16 +493,16 @@ function drawFightOverlay() {
   panel(330, 578, 602, 44, "rgba(58,16,32,0.94)", "#ff5964");
   text(`NEXT \u25b8 SURGE: TENSION ${Math.round(S.tension)}% \u2192 ${tensionLimit()}% IF YOU HOLD`,
     631, 596, 17.5, "#ffb4a2", "center", true);
-  text(`THEN \u25b8 RELEASE = BANK +${fmt(S.fishCoins)}c \u00b7 HOLD = SNAP, LOSE 0c`,
+  text(`THEN \u25b8 RELEASE = LIT +10% \u00b7 REEL DIVE x1.8 \u00b7 HOLD = SNAP 0`,
     631, 616, 17.5, "#8ee6a0", "center", true);
 }
 // Chain strip for map/shop frames, numbers synced to the cover/boss shots:
-// cover boss 44.6 kg -> 3,229c, next boss 71.4 kg -> 6,997c.
+// cover boss 44.6 kg lit x2, next boss 74.9 kg (64 x 1.17) lit x3.
 function drawChainStrip() {
-  const cover = Math.round(BOSSES[0].coins * 1.17 * priceMul());
-  const next = Math.round(BOSSES[1].coins * 1.17 * priceMul());
+  const cover = Math.round(BOSSES[0].coins * 1.17 * 1.15 * Math.pow(1.10, 2));
+  const next = Math.round(BOSSES[1].coins * 1.17 * 1.15 * Math.pow(1.10, 3));
   panel(90, 660, 800, 42, "rgba(8,26,40,0.94)", "#ffd166");
-  text(`CHAIN: CATCH 44.6 KG \u2192 BANK +${fmt(cover)}c \u2192 UPGRADE ROD/BAIT \u2192 BOSS 71.4 KG +${fmt(next)}c`,
+  text(`CHAIN: CATCH 44.6 KG \u2192 BANK +${fmt(cover)}c \u2192 UPGRADE ROD/BAIT \u2192 BOSS 74.9 KG +${fmt(next)}c`,
     490, 687, 18.5, "#fdf6e3", "center", true);
 }
 function drawHUD() {
@@ -511,8 +524,8 @@ function drawHUD() {
   if (S.view === "water") {
     // quest strip
     panel(18, 102, 560, 34, "rgba(8,30,44,0.85)");
-    text(`\u2b50 ${QUESTS[S.day - 1].text}   \u00b7   sold ${S.soldToday}`, 32, 124, 15, "#fdf6e3", "left", true);
-    bar(408, 113, 150, 12, S.soldToday / QUESTS[S.day - 1].goal, "#ffd166");
+    const bucketNow = S.caught.reduce((a2, c) => a2 + c.coins, 0);
+    text(`\u2b50 Day ${S.day} target ${QUESTS[S.day - 1].goal}c \u00b7 sold ${S.soldToday} + bucket ${bucketNow} = ${S.soldToday + bucketNow}c${S.soldToday + bucketNow >= QUESTS[S.day - 1].goal ? " \u2713 WINNING DAY" : ""}`, 32, 124, 15, "#fdf6e3", "left", true);
   }
   if (fighting) {
     drawPlanStrip();
@@ -717,9 +730,11 @@ if (SHOT === "cover" || SHOT === "boss") {
   seedLedger();
   S.pool = SHOT === "boss" ? 5 : 2;
   const boss = BOSSES[SHOT === "boss" ? 1 : 0];
-  S.fish = boss; S.fishKg = SHOT === "boss" ? 71.4 : 44.6;
-  S.planMul = 1.17;
-  S.fishCoins = Math.round(boss.coins * S.planMul * priceMul());
+  S.fish = boss; S.fishKg = SHOT === "boss" ? 74.9 : 44.6; // 64.0 x 1.17 = 74.9, 38.0 x 1.17 = 44.6
+  S.planMul = S.fishKg / boss.kg;
+  S.lit = SHOT === "boss" ? 3 : 2;
+  S.coins = 1640;
+  S.fishCoins = catchCoins();
   S.dist = 21; S.tension = 71; S.stamina = 0.58; S.surge = 1; S.mode = "fight";
   S.banner = `⚠ LEVIATHAN — ${boss.name} · ${S.fishKg} kg · worth ${S.fishCoins} coins ⚠`;
   S.bannerT = 99; S.msg = "It rings the bell buoy as it runs — release on the surge or the line snaps!";
