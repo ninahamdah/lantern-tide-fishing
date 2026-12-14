@@ -11,12 +11,13 @@ game" bounty. Fish from the festival boat Nine Bells under paper-lantern
 strings: cast, hook on the flash, reel against the surge, fill today's
 ledger, and sell the bucket at the market stalls before 23:00.
 
-- Frame 1 is a live crisis: OLD BELLBACK, 44.6 kg, worth 3,229 coins,
+- Frame 1 is a live crisis: OLD BELLBACK, 44.6 kg, worth 3,920 coins,
   surging against 71% line tension — release or the line snaps
-- Lane rule, bannered on top of every frame: the Storm Lantern adds +15%
-  to every fish price, but a snapped line pays 0. The counted plan is in
-  the frame: 2,400c × 1.17 size × 1.15 lantern = 3,229c banked if landed,
-  0c if the surge snaps the line
+- Lane rule, bannered on top of every frame: release through every surge
+  to light a lantern — each lit lantern raises the price x1.10 (max 5),
+  then reel the dive at x1.8 pull; snap the line and they all go dark,
+  paying 0. The counted plan is in the frame: 2,400c × 1.174 size × 1.15
+  storm lantern × 1.21 lit×2 = 3,920c banked if landed, 0c if snapped
 - 42 named fish with rarity, weight and market price; 9 tide pools from
   Ember Lantern Dock (2 m) to The Ninth Bell Deep (44 m)
 - 3 leviathan bosses: Old Bellback, The Lantern Eater, Mother of Nine Bells
