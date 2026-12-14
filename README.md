@@ -13,9 +13,15 @@ ledger, and sell the bucket at the market stalls before 23:00.
 
 - Frame 1 is a live crisis: OLD BELLBACK, 44.6 kg, worth 3,229 coins,
   surging against 71% line tension — release or the line snaps
+- Lane rule, bannered on top of every frame: the Storm Lantern adds +15%
+  to every fish price, but a snapped line pays 0. The counted plan is in
+  the frame: 2,400c × 1.17 size × 1.15 lantern = 3,229c banked if landed,
+  0c if the surge snaps the line
 - 42 named fish with rarity, weight and market price; 9 tide pools from
   Ember Lantern Dock (2 m) to The Ninth Bell Deep (44 m)
 - 3 leviathan bosses: Old Bellback, The Lantern Eater, Mother of Nine Bells
+- Footer counts, synced to `game/src/data.js`: 42 species · 3 bosses ·
+  9 pools · 6 shop items · 3 days
 - Today's ledger + market prices panel, floating night-market shop
   (rods, glowworm bait, storm lantern, silksteel line, boat deck)
 - Day targets, 42-fish collection, dusk festival scene: market stalls,
