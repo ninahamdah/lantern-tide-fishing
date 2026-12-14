@@ -340,11 +340,17 @@ function drawScene() {
   if (S.mode === "fight" && S.fish) {
     const fx = fishX(), fy = fishY();
     const f = S.fish, len = f.boss ? 285 : 120 + f.kg * 16;
+    drawFishShape(fx, fy, len, f.body, f.fin, -1, f.boss, f.boss ? f.name : "");
+    // Hooked fish faces left (flip -1): head/mouth at fx - len*0.47, tail at
+    // the right. The line must end at the MOUTH, drawn over the fish so the
+    // hook point stays visible.
+    const mouthX = fx - len * 0.40, mouthY = fy + len * 0.015;
     ctx.strokeStyle = S.surge > 0 ? "#ff5964" : "#fdf6e3"; ctx.lineWidth = S.surge > 0 ? 3 : 2.2;
     ctx.beginPath(); ctx.moveTo(rodTip.x, rodTip.y);
-    ctx.quadraticCurveTo((rodTip.x + fx) / 2, Math.min(rodTip.y, fy) - 30 - S.tension * 0.3, fx + len * 0.42, fy - len * 0.08);
+    ctx.quadraticCurveTo((rodTip.x + mouthX) / 2, Math.min(rodTip.y, mouthY) - 30 - S.tension * 0.3, mouthX, mouthY);
     ctx.stroke();
-    drawFishShape(fx, fy, len, f.body, f.fin, -1, f.boss, f.boss ? f.name : "");
+    ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 2.6;
+    ctx.beginPath(); ctx.arc(mouthX + 3, mouthY + 4, 6, Math.PI * 0.9, Math.PI * 2.1); ctx.stroke();
     // splash crown
     ctx.strokeStyle = "rgba(240,252,255,0.9)"; ctx.lineWidth = 3;
     ctx.beginPath(); ctx.ellipse(fx, WATER_Y + 16, len * 0.34, 12, 0, 0, 7); ctx.stroke();
@@ -388,7 +394,8 @@ function drawMarketPier() {
     lantern(x + 14, WATER_Y - 104, 10, "#ffb703", 0.6);
     lantern(x + 88, WATER_Y - 104, 10, "#ff8fa3", 0.6);
   }
-  for (const [x, , label] of stalls) { panel(x + 18, WATER_Y - 52, 66, 20, "rgba(8,26,40,0.95)", "#ffd166"); text(label, x + 51, WATER_Y - 37, 13, "#ffd166", "center", true); }
+  // Stall labels are drawn last (end of drawMarketPier) so crates/boat-side
+  // props can never clip them — FISH must read whole, not "SH".
   // lantern strings across the sky
   for (const [y0, sag] of [[120, 54], [176, 66]]) {
     ctx.strokeStyle = "rgba(20,16,40,0.75)"; ctx.lineWidth = 2;
@@ -411,6 +418,8 @@ function drawMarketPier() {
   ctx.beginPath(); ctx.moveTo(276, WATER_Y - 22); ctx.lineTo(280, WATER_Y - 31); ctx.lineTo(282, WATER_Y - 20); ctx.fill();
   ctx.strokeStyle = "#2b2d42"; ctx.lineWidth = 4;
   ctx.beginPath(); ctx.moveTo(302, WATER_Y - 4); ctx.quadraticCurveTo(318, WATER_Y - 22, 312, WATER_Y - 34); ctx.stroke();
+  // stall labels on top of everything on the pier
+  for (const [x, , label] of stalls) { panel(x + 18, WATER_Y - 52, 66, 20, "rgba(8,26,40,0.95)", "#ffd166"); text(label, x + 51, WATER_Y - 37, 13, "#ffd166", "center", true); }
 }
 
 function drawBoatAndAngler() {
